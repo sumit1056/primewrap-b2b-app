@@ -1,0 +1,186 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
+// enough when changing adapters.
+// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
+datasource db {
+  provider = "sqlite"
+  url      = "file:dev.sqlite"
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+enum BusinessAccountStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+enum Net30Status {
+  NOT_APPLIED
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+enum TaxExemptStatus {
+  NOT_APPLIED
+  PENDING
+  APPROVED
+  EXPIRED
+}
+
+enum PricingTier {
+  STANDARD
+  BUSINESS
+  CONTRACT
+}
+
+model BusinessAccount {
+  id                     String                    @id @default(uuid())
+  shopifyCustomerId      String                    @unique
+  companyName            String
+  fein                   String?
+  phone                  String?
+  website                String?
+  industry               String?
+  estimatedMonthlySpend  Float?
+  status                 BusinessAccountStatus     @default(PENDING)
+  pricingTier            PricingTier               @default(STANDARD)
+  net30Status            Net30Status               @default(NOT_APPLIED)
+  taxExemptStatus        TaxExemptStatus           @default(NOT_APPLIED)
+  createdAt              DateTime                  @default(now())
+  updatedAt              DateTime                  @updatedAt
+  customPricing          CustomerPricing[]
+  quotes                 Quote[]
+  purchaseOrders         PurchaseOrder[]
+  taxCertificates        TaxExemptionCertificate[]
+  orderTemplates         OrderTemplate[]
+  internalNotes          InternalNote[]
+}
+
+model CustomerPricing {
+  id                String          @id @default(uuid())
+  businessAccountId String
+  sku               String
+  customPrice       Float
+  tierQuantity      Int             @default(1)
+  expiresAt         DateTime?
+  createdAt         DateTime        @default(now())
+  businessAccount   BusinessAccount @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+}
+
+enum QuoteStatus {
+  REQUESTED
+  PREPARED
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+model Quote {
+  id                String           @id @default(uuid())
+  quoteNumber       String           @unique
+  businessAccountId String?
+  shopifyCustomerId String?
+  customerName      String
+  customerEmail     String
+  customerPhone     String?
+  companyName       String?
+  status            QuoteStatus      @default(REQUESTED)
+  subtotal          Float            @default(0.0)
+  freightAmount     Float            @default(0.0)
+  totalAmount       Float            @default(0.0)
+  validUntil        DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  businessAccount   BusinessAccount? @relation(fields: [businessAccountId], references: [id], onDelete: SetNull)
+  items             QuoteItem[]
+}
+
+model QuoteItem {
+  id           String @id @default(uuid())
+  quoteId      String
+  sku          String
+  productTitle String
+  variantTitle String?
+  quantity     Int
+  unitPrice    Float
+  totalPrice   Float
+  quote        Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+}
+
+enum POStatus {
+  SUBMITTED
+  MATCHED
+  APPROVED
+  REJECTED
+}
+
+model PurchaseOrder {
+  id                String          @id @default(uuid())
+  poNumber          String
+  businessAccountId String
+  shopifyOrderId    String?
+  fileUrl           String
+  status            POStatus        @default(SUBMITTED)
+  totalAmount       Float?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  businessAccount   BusinessAccount @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+}
+
+model TaxExemptionCertificate {
+  id                String          @id @default(uuid())
+  businessAccountId String
+  certificateNumber String?
+  fileUrl           String
+  status            TaxExemptStatus @default(PENDING)
+  expiresAt         DateTime?
+  createdAt         DateTime        @default(now())
+  businessAccount   BusinessAccount @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+}
+
+model OrderTemplate {
+  id                String          @id @default(uuid())
+  businessAccountId String
+  templateName      String
+  itemsJson         String
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  businessAccount   BusinessAccount @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+}
+
+model InternalNote {
+  id                String          @id @default(uuid())
+  businessAccountId String
+  authorName        String
+  content           String
+  createdAt         DateTime        @default(now())
+  businessAccount   BusinessAccount @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+}
+
